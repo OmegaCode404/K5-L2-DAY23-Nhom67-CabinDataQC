@@ -74,8 +74,31 @@ dms,cab_1007,156-194,su_kien_vs_frame,cao,DMS,dòng 10: sự kiện eyes_closed 
 dms,cab_1007,156-185,chong_lan,cao,DMS,hai sự kiện eyes_closed chồng nhau
 dms,cab_1003,154-171,ear_vs_nhan,tb,DMS × Bài 3,eye=open nhưng EAR < 45% mức mở của clip (18 frame)
 dms,cab_1004,92-109,ear_vs_nhan,tb,DMS × Bài 3,eye=open nhưng EAR < 45% mức mở của clip (18 frame)
+dms,cab_1002,30-60,dao_trai_phai,cao,Bài 3,đảo trái/phải theo ảnh (x_trai >= x_phai)
+dms,cab_1005,200-209,trung_point_id,cao,Bài 3,Point ID bị lặp trong group
+dms,cab_1006,20-80,thieu_skeleton,cao,Bài 3,thiếu hẳn một skeleton
+dms,cab_1006,220-230,occ_va_out,cao,Bài 3,điểm vừa occluded=1 vừa outside=1
+oms,17,ann=117,thieu_mat_na,cao,Bài 2,ghế S2 belt=fastened thiếu dây chéo
+oms,19,ann=131;132,mat_na_trung,cao,Bài 2,trùng 92%
+oms,21,ann=146;145,mat_na_phu_tay,cao,Bài 2,"cổ tay điểm (997, 597) nằm trong mặt nạ"
+oms,23,ann=160,pose_dao_lr,cao,Bài 4,"đảo trái/phải theo ảnh: x(7)=391.1>=x(6)=219.1, x(13)=359.5>=x(12)=247.9"
+oms,26,ann=180,pose_occ_out,cao,Bài 4,điểm [14] vừa occluded=1 vừa outside=1
+oms,28,ann=194,pose_thieu_scope,cao,Bài 4,chỉ có 5/17 điểm Visible (< 6) nhưng thiếu UNCERTAIN_SCOPE
+oms,31,ann=206,thieu_pose,cao,Bài 4,person không có skeleton pose
 dms,cab_1008,124-175,mar_vs_nhan,thap,DMS (+),MAR > 0.5 nhưng mouth!=yawn (52 frame)
 dms,cab_1002,,lech_kich_ban,thap,DMS (+),"kịch bản DMS-02: kỳ vọng {'phone': 1}, thực tế {}"
 dms,cab_1003,,lech_kich_ban,thap,DMS (+),"kịch bản DMS-03: kỳ vọng {'eyes_closed': 2}, thực tế {'eyes_closed': 1}"
 dms,cab_1005,,lech_kich_ban,thap,DMS (+),"kịch bản DMS-05: kỳ vọng {}, thực tế {'eyes_closed': 1}"
 dms,cab_1007,,lech_kich_ban,thap,DMS (+),"kịch bản DMS-07: kỳ vọng {'eyes_closed': 1}, thực tế {'eyes_closed': 2}"
+oms,10,ann=63,ghe_tre_khong_tre,thap,OMS+,ghế trống hay thiếu nhãn trẻ
+oms,15,ann=107,seat_theo_hong,tb,OMS+,hông nằm ở ghế S4 nhưng nhãn seat=S5
+oms,15,ann=107;106,ghe_tre_lech,cao,OMS+,tâm person nằm trong bbox child_seat nhưng seat khác
+oms,18,ann=128,ghe_tre_khong_tre,thap,OMS+,ghế trống hay thiếu nhãn trẻ
+oms,33,ann=219,belt_khong_can_cu,tb,OMS+,belt=fastened nhưng cả hai vai không Visible
+oms,36,ann=237,ghe_tre_khong_tre,thap,OMS+,ghế trống hay thiếu nhãn trẻ
+oms,37,ann=242,ghe_tre_khong_tre,thap,OMS+,ghế trống hay thiếu nhãn trẻ
+oms,38,ann=246,seat_theo_hong,tb,OMS+,hông nằm ở ghế S3 nhưng nhãn seat=S4
+oms,39,ann=257,ghe_tre_khong_tre,thap,OMS+,ghế trống hay thiếu nhãn trẻ
+dms,cab_1001,180-181,nhay_diem,tb,Bài 3,tâm skeleton nhảy > 10% bề rộng mặt giữa 2 frame liên tiếp
+dms,cab_1006,122-188,thu_tu_doc,thap,Bài 3,thứ tự dọc mắt < mũi < miệng không đúng (kiểm tra mặt ngửa)
+dms,cab_1007,90-90,diem_ngoai_hop,tb,Bài 3,điểm Bài 3 nằm ngoài hộp mặt
