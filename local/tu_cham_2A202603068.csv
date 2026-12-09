@@ -1,0 +1,7 @@
+nhom_ky_nang,buoi,diem_1_den_3,bang_chung (1 câu),viec_cu_the_truoc_Day24
+"Thu thập (theo yêu cầu, theo lỗi model, dataset công khai)",Day 16,2,Đã nắm quy trình thu thập và kiểm tra điều kiện nguồn dữ liệu theo yêu cầu,Ôn lại checklist thu thập và các lỗi thiếu metadata thường gặp
+Synthetic & domain gap,Day 17–18,2,Phân biệt được ảnh synthetic không cần phiếu đồng ý khi kiểm manifest,Xem lại cách nhận diện domain gap và kiểm soát tỉ lệ dữ liệu synthetic trong từng tập
+Pipeline & active learning,Day 19,2,Hiểu quy trình đưa mẫu khó hoặc cờ nghi ngờ vào hàng chờ kiểm tra lại,Rà soát lại tiêu chí chọn mẫu ưu tiên cho vòng lặp gán nhãn tiếp theo
+Road elements & SVM,Day 20,2,Đã thực hành kiểm tra và phân loại nhãn đối tượng cơ bản theo guideline,Ôn lại các lỗi nhầm lớp và ranh giới nhãn trên ảnh thực tế
+Gán nhãn DMS & OMS,Day 21–22,3,Đã đối chiếu thành thạo nhãn eye/mouth/gaze với sự kiện và tính toán EAR/MAR theo từng clip,Xem kỹ thêm quy ước pose 17 điểm và mặt nạ dây an toàn của OMS để hỗ trợ soát chéo
+"Cabin: thu, đồng ý, script QC",Day 23,3,Hoàn thành phần DMS (TODO-3, TODO-4, tùy chọn MAR/kịch bản) trong src/kiem_cabin.py và xác nhận 7 cờ I-001 đến I-007 trên lô CAB-B01,Phối hợp nhóm chạy lại report_CAB-B01.csv và hoàn thiện TEAM.md trước hạn nộp
