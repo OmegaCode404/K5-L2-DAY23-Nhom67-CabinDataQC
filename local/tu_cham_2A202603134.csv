@@ -1,0 +1,7 @@
+nhom_ky_nang,buoi,diem_1_den_3,bang_chung (1 câu),viec_cu_the_truoc_Day24
+"Thu thập (theo yêu cầu, theo lỗi model, dataset công khai)",Day 16,2,Hiểu cách rà soát nguồn dữ liệu theo yêu cầu bài toán.,Xem lại checklist kiểm tra nguồn dữ liệu trước khi đưa vào tập huấn luyện.
+Synthetic & domain gap,Day 17–18,2,Biết phân biệt dữ liệu synthetic và real để không đưa synthetic vào tập test.,Kiểm tra kỹ cột source trong chia_tap.csv ở các bài sau.
+Pipeline & active learning,Day 19,3,Đã tự triển khai và chạy xong pipeline active learning ở Day 19.,Ôn lại tiêu chí chọn mẫu uncertain để kết hợp với cờ QC.
+Road elements & SVM,Day 20,2,Nắm được cách trích xuất đặc trưng và huấn luyện SVM cho biển báo và làn đường.,Xem lại phần phân tích lỗi nhầm giữa các lớp giống nhau.
+Gán nhãn DMS & OMS,Day 21–22,3,Nắm chắc quy ước 50 điểm Bài 3 và các ca ngoại lệ hợp lệ như head=up.,Kiểm chéo phần OMS Bài 2 cùng thành viên 4 để nắm thêm quy tắc mặt nạ seatbelt.
+"Cabin: thu, đồng ý, script QC",Day 23,3,Đã viết xong TODO-5 và phần cộng Bài 3 đạt 0 cờ nhầm trên CAB-L01 cùng prompt_ai.md và 6 cờ CAB-B01.,Gộp code với nhóm trưởng rồi kiểm chéo cho thành viên 4 và nộp bài lên LMS.
