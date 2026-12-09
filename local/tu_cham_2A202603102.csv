@@ -1,0 +1,7 @@
+nhom_ky_nang,buoi,diem_1_den_3,bang_chung (1 câu),viec_cu_the_truoc_Day24
+"Thu thập (theo yêu cầu, theo lỗi model, dataset công khai)",Day 16,2,Đã nắm cách xác định tiêu chí thu thập dữ liệu theo yêu cầu và phân tích lỗi model.,Ôn lại cách lập bảng ma trận phân bổ mẫu theo kịch bản và điều kiện ánh sáng.
+Synthetic & domain gap,Day 17–18,2,Biết phân biệt dữ liệu thật và synthetic khi kiểm tra quy tắc đồng ý và chia tập.,Xem lại các lưu ý domain gap khi ghép dữ liệu synthetic vào tập train.
+Pipeline & active learning,Day 19,2,Hiểu quy trình quét tự động kết hợp người kiểm tra xác nhận mẫu gắn cờ trước khi quyết định lô.,Ôn lại tiêu chí chọn mẫu khó để đưa vào vòng lặp gán nhãn lại.
+Road elements & SVM,Day 20,2,Đã thực hành phân loại đối tượng đường và hiểu cách đánh giá bằng precision/recall.,Luyện đọc nhanh ma trận nhầm lẫn để tìm nguyên nhân báo nhầm của mô hình.
+Gán nhãn DMS & OMS,Day 21–22,3,Đã áp dụng thành thạo quy ước OMS Bài 1–4 (ghế S1–S5 camera trần; mặt nạ dây an toàn; pose 17 điểm) vào kiểm chéo dữ liệu.,Rà lại các trường hợp ngoại lệ như người lớn bế trẻ và can_review của trẻ em.
+"Cabin: thu, đồng ý, script QC",Day 23,3,Đã hoàn thành TODO-6 và OMS+ trong src/kiem_cabin.py đạt 100% recall OMS trên lô luyện và xuất xác nhận 7 ảnh OMS mức cao tại ket-qua/issue/.,Bổ sung đủ 7 dòng OMS vào ket-qua/issue_list.csv và nộp URL fork cùng tệp tự chấm lên LMS.

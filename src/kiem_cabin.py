@@ -134,25 +134,159 @@ def oms_bai1_co_ban(L):
 # =====================================================================
 # TODO — BẮT BUỘC
 # =====================================================================
+def _la_clip_synth(row, file_name=""):
+    source = str(row.get("source", "") or "").strip().lower()
+    return source == "synthetic" or str(file_name).strip().lower().startswith("syn_")
+
+
+def _da_tick_o(val):
+    return str(val or "").strip().lower() in {"1", "true", "x", "tick", "yes", "co", "có"}
+
 def todo1_hoso_phieu(L):
-    """TODO-1 (Ô 2). Thay hoso_thieu_phieu_co_ban bằng kiểm phiếu thật sự:
-    - chỉ clip source=real mới cần phiếu (synthetic không có người thật);
-    - consent_id phải có trong phieu_dong_y.csv và đúng person_id của clip;
-    - phiếu hợp lệ: đủ 6 ô tick (muc_dich, du_lieu, thoi_han, rut_lai, lien_he, don_vi),
-      nguoi_tick = nguoi_tham_gia (tự nguyện), trang_thai khác da_rut.
-    Gợi ý: báo theo từng file của manifest, doi_tuong = tên file.
-    """
-    pass
+    """TODO-1: Kiểm tra phiếu đồng ý cho clip thật. Gộp theo consent_id."""
+    cac_o = ["muc_dich", "du_lieu", "thoi_han", "rut_lai", "lien_he", "don_vi"]
+    phieu_raw = (L.get("phieu") or L.get("phieu_dong_y") or {}) if isinstance(L, dict) else {}
+    manifest  = (L.get("manifest") or []) if isinstance(L, dict) else []
+
+    def _la_synthetic(r):
+        fn  = str(r.get("file") or "").strip().lower()
+        src = str(r.get("source") or "").strip().lower()
+        return (src in {"synthetic", "synth", "syn", "fake", "generated"}
+                or fn.startswith("syn_")
+                or "/syn" in fn or "\\syn" in fn)
+
+    def _da_rut(p):
+        if str(p.get("rut_lai") or "").strip() in {"1", "true", "yes", "x"}:
+            return True
+        if str(p.get("trang_thai") or "").strip().lower() == "da_rut":
+            return True
+        return False
+
+    def _thieu_tick(v):
+        if v is None: return True
+        return str(v).strip().lower() in {"", "0", "false", "no", "khong", "không"}
+
+    # Chuẩn hóa phiếu
+    by_cid, by_pid = {}, {}
+    if isinstance(phieu_raw, list):
+        for p in phieu_raw:
+            if not isinstance(p, dict): continue
+            cid = str(p.get("consent_id") or "").strip()
+            pid = str(p.get("person_id") or "").strip()
+            if cid: by_cid[cid] = p
+            if pid: by_pid[pid] = p
+    elif isinstance(phieu_raw, dict):
+        for k, p in phieu_raw.items():
+            if not isinstance(p, dict): continue
+            cid = str(p.get("consent_id") or k or "").strip()
+            pid = str(p.get("person_id") or k or "").strip()
+            if cid: by_cid[cid] = p
+            if pid: by_pid[pid] = p
+
+    # Gộp manifest theo consent_id (fallback person_id)
+    nhom = {}
+    for r in manifest:
+        if not isinstance(r, dict): continue
+        if _la_synthetic(r): continue
+        fn  = str(r.get("file") or "").strip()
+        pid = str(r.get("person_id") or "").strip()
+        cid = str(r.get("consent_id") or "").strip()
+        if not fn: continue
+        key = cid or pid or f"__file__:{fn}"
+        g = nhom.setdefault(key, {"pid": pid, "cid": cid, "files": []})
+        g["files"].append(fn)
+
+    issues = []
+    for _, g in nhom.items():
+        pid, cid, files = g["pid"], g["cid"], g["files"]
+        doi_tuong = ";".join(files)
+        phieu = by_cid.get(cid) or by_pid.get(pid)
+
+        if phieu is None:
+            issues.append({
+                "loi": "thieu_phieu",
+                "doi_tuong": doi_tuong,
+                "chi_tiet": f"Thiếu phiếu đồng ý cho {len(files)} clip",
+            })
+            continue
+
+        if _da_rut(phieu):
+            issues.append({
+                "loi": "phieu_da_rut",
+                "doi_tuong": doi_tuong,
+                "chi_tiet": f"consent_id {cid or pid} đã rút đồng ý nhưng {len(files)} clip vẫn trong manifest",
+            })
+            continue
+
+        thieu = [o for o in cac_o if o != "rut_lai" and _thieu_tick(phieu.get(o))]
+        if thieu:
+            issues.append({
+                "loi": "phieu_thieu_muc",
+                "doi_tuong": doi_tuong,
+                "chi_tiet": "Phiếu thiếu tick mục: " + ", ".join(thieu),
+            })
+
+    return issues  # trả list trực tiếp
 
 def todo2_hoso_chia_tap_ma_tran(L):
-    """TODO-2 (Ô 1, Ô 3).
-    a) chia_tap.csv: synthetic không được nằm ở test; một person_id không được có clip ở cả train và test
-       (báo doi_tuong = person_id).
-    b) Ma trận phủ: đếm clip THẬT theo (phu_kien của người, light). Phụ kiện lấy từ nguoi_tham_gia.csv
-       qua person_id. Ô nào < muc_tieu.json["muc_tieu_moi_o"] -> flag("hoso", "ma_tran", "kinh|ham", "o_thieu", ...).
-    """
-    pass
+    """TODO-2 (Ô 1, Ô 3): Kiểm chia tập (synth_trong_test, ro_ri_nguoi) và ma trận phủ (o_thieu)."""
+    manifest = L.get("manifest", [])
+    nguoi_map = L.get("nguoi", {})
+    chia_tap = L.get("chia_tap", {})
+    muc_tieu_obj = L.get("muc_tieu") or {}
 
+    man_by_file = {str(r.get("file", "") or "").strip(): r for r in manifest}
+    person_splits = defaultdict(set)
+
+    # a) chia_tap: synthetic không nằm ở test; một person_id không ở cả train và test
+    for fn, split in chia_tap.items():
+        fn_s = str(fn or "").strip()
+        sp = str(split or "").strip().lower()
+        row = man_by_file.get(fn_s, {})
+        pid = str(row.get("person_id", "") or "").strip()
+
+        if sp in {"test", "kiem"} and _la_clip_synth(row, fn_s):
+            flag("hoso", fn_s, "split", "synth_trong_test", "cao", "Ô 1",
+                 f"file synthetic {fn_s} nằm ở tập {sp}")
+
+        if pid and sp:
+            person_splits[pid].add(sp)
+
+    for pid, sps in sorted(person_splits.items()):
+        if "train" in sps and ({"test", "kiem"} & sps):
+            flag("hoso", pid, "split", "ro_ri_nguoi", "cao", "Ô 1",
+                 f"person_id {pid} xuất hiện ở cả train và test")
+
+    # b) Ma trận phủ: đếm clip THẬT theo (phu_kien của người, light)
+    dem_o = Counter()
+    for r in manifest:
+        fn_s = str(r.get("file", "") or "").strip()
+        if _la_clip_synth(r, fn_s):
+            continue
+
+        pid = str(r.get("person_id", "") or "").strip()
+        nguoi = nguoi_map.get(pid, {})
+        pk = str(nguoi.get("phu_kien") or r.get("phu_kien") or "khong").strip().lower()
+        light = str(r.get("light") or "").strip().lower()
+        if pk and light:
+            dem_o[f"{pk}|{light}"] += 1
+
+    muc_tieu_raw = muc_tieu_obj.get("muc_tieu_moi_o")
+    if isinstance(muc_tieu_raw, dict):
+        o_can_kiem = {str(k).strip().lower(): int(v) for k, v in muc_tieu_raw.items()}
+    elif isinstance(muc_tieu_raw, (int, float)):
+        chi_tieu_chung = int(muc_tieu_raw)
+        o_can_kiem = {k: chi_tieu_chung for k in dem_o}
+        for k_chuan in ("khau_trang|nang_gat", "khau_trang|ham", "khong|ham"):
+            o_can_kiem.setdefault(k_chuan, chi_tieu_chung)
+    else:
+        o_can_kiem = {}
+
+    for o_key, chi_tieu in o_can_kiem.items():
+        hien_tai = dem_o.get(o_key, 0)
+        if hien_tai < chi_tieu:
+            flag("hoso", "ma_tran", o_key, "o_thieu", "tb", "Ô 3",
+                 f"ô {o_key}: {hien_tai} < mục tiêu {chi_tieu}")
 def todo3_dms_su_kien_vs_frame(L):
     """TODO-3 (DMS). Đối chiếu hai chiều giữa events.csv và nhãn từng frame:
     a) trong một sự kiện eyes_closed không được có frame eye=open; sự kiện yawn/phone phải có
@@ -635,18 +769,36 @@ def tuychon_bai3_vi_tri(L):
 
 # =====================================================================
 def main():
+    FLAGS.clear()
     ap = argparse.ArgumentParser()
-    ap.add_argument("lo"); ap.add_argument("--out", default="report.csv")
+    ap.add_argument("lo")
+    ap.add_argument("--out", default="report.csv")
     a = ap.parse_args()
     L = nap_lo(a.lo)
-    for fn in (hoso_danh_tinh_co_ban, hoso_thieu_phieu_co_ban, dms_bang_su_kien, oms_bai1_co_ban,
-               todo1_hoso_phieu, todo2_hoso_chia_tap_ma_tran, todo3_dms_su_kien_vs_frame, todo4_dms_ear,
-               todo5_bai3_cau_truc, todo6_bai2_mat_na, todo7_bai4_pose,
-               tuychon_danh_tinh_nang_cao, tuychon_dms_mar_kich_ban, tuychon_oms_nang_cao, tuychon_bai3_vi_tri):
+    for fn in (
+        hoso_danh_tinh_co_ban,
+        # hoso_thieu_phieu_co_ban,  # Đã thay bằng todo1_hoso_phieu
+        dms_bang_su_kien,
+        oms_bai1_co_ban,
+        todo1_hoso_phieu,
+        todo2_hoso_chia_tap_ma_tran,
+        todo3_dms_su_kien_vs_frame,
+        todo4_dms_ear,
+        todo5_bai3_cau_truc,
+        todo6_bai2_mat_na,
+        todo7_bai4_pose,
+        tuychon_danh_tinh_nang_cao,
+        tuychon_dms_mar_kich_ban,
+        tuychon_oms_nang_cao,
+        tuychon_bai3_vi_tri,
+    ):
         fn(L)
     with open(a.out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["phan", "doi_tuong", "vi_tri", "quy_tac", "muc", "bai", "chi_tiet"])
-        w.writeheader(); w.writerows(FLAGS)
+        w = csv.DictWriter(
+            f, fieldnames=["phan", "doi_tuong", "vi_tri", "quy_tac", "muc", "bai", "chi_tiet"]
+        )
+        w.writeheader()
+        w.writerows(FLAGS)
     c = Counter((x["phan"], x["quy_tac"]) for x in FLAGS)
     print(f"{len(FLAGS)} cờ -> {a.out}")
     for (p, q), n in sorted(c.items()):
