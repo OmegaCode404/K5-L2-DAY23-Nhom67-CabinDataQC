@@ -22,6 +22,8 @@ chạy thử trên dòng sai cố ý và dòng đúng trước khi tin; không d
 """
 import argparse, csv, json, math, os, re, statistics
 from collections import Counter, defaultdict
+from PIL import Image, ImageDraw
+import numpy as np
 
 from cabin_chuan import (GIA_TRI, SU_KIEN, SO_FRAME_TOI_THIEU, SKELETON, EAR_DIEM, GHE,
                          THUOC_TINH_PERSON, CAP_POSE, MOC_DAU, NGUONG_POSE_VISIBLE,
@@ -274,7 +276,34 @@ def todo5_bai3_cau_truc(L):
       longmaytrai (0–4) nhỏ hơn longmayphai (5–9).
     Gộp các frame liền nhau bằng gop_frame() để báo theo đoạn.
     """
-    pass
+    theo_clip = defaultdict(lambda: defaultdict(list))
+    for (clip, frame), pts in L["diem"].items():
+        cnt = Counter(int(p["point_id"]) for p in pts)
+        if any(v > 1 for v in cnt.values()):
+            theo_clip[clip]["trung_point_id"].append(frame)
+        co_pids = set(cnt.keys())
+        if any(not any(pid in co_pids for pid in pids) for pids in SKELETON.values()):
+            theo_clip[clip]["thieu_skeleton"].append(frame)
+        if any(p["occluded"] == "1" and p["outside"] == "1" for p in pts):
+            theo_clip[clip]["occ_va_out"].append(frame)
+        dd = diem_dung_duoc(L, clip, frame)
+        for trai, phai in (("mattrai", "matphai"), ("longmaytrai", "longmayphai")):
+            xs_l = [dd[pid][0] for pid in SKELETON[trai] if pid in dd]
+            xs_r = [dd[pid][0] for pid in SKELETON[phai] if pid in dd]
+            if xs_l and xs_r and statistics.mean(xs_l) >= statistics.mean(xs_r):
+                theo_clip[clip]["dao_trai_phai"].append(frame)
+                break
+
+    mo_ta = {
+        "trung_point_id": "Point ID bị lặp trong group",
+        "thieu_skeleton": "thiếu hẳn một skeleton",
+        "occ_va_out": "điểm vừa occluded=1 vừa outside=1",
+        "dao_trai_phai": "đảo trái/phải theo ảnh (x_trai >= x_phai)",
+    }
+    for clip, quy_tacs in sorted(theo_clip.items()):
+        for qt, fs in quy_tacs.items():
+            for s, e in gop_frame(fs):
+                flag("dms", clip, f"{s}-{e}", qt, "cao", "Bài 3", mo_ta[qt])
 
 def todo6_bai2_mat_na(L):
     """TODO-6 (Bài 2, mặt nạ dây an toàn; category 'seatbelt', attributes part/seat).
@@ -283,7 +312,84 @@ def todo6_bai2_mat_na(L):
     - hai mặt nạ trùng nhau > 30% diện tích mặt nạ nhỏ hơn.
     Gợi ý: vẽ polygon ra ảnh nhị phân bằng PIL.ImageDraw.polygon rồi so pixel (numpy).
     """
-    pass
+    ten = L["ten_lop"]
+    kich_thuoc = {im["id"]: (int(im["width"]), int(im["height"]))
+                  for im in L["coco"].get("images", [])}
+
+    def tao_mask(ann, w, h):
+        m = Image.new("L", (w, h), 0)
+        draw = ImageDraw.Draw(m)
+        for poly in ann.get("segmentation", []):
+            if len(poly) >= 6:
+                pts = [(poly[i], poly[i + 1]) for i in range(0, len(poly), 2)]
+                draw.polygon(pts, fill=1)
+        return np.array(m, dtype=bool)
+
+    for img, anns in L["anh"].items():
+        w, h = kich_thuoc[img]
+        persons = [a for a in anns if ten[a["category_id"]] == "person"]
+        belts = [a for a in anns if ten[a["category_id"]] == "seatbelt"]
+        diagonal = [sb for sb in belts
+                    if sb.get("attributes", {}).get("part") == "diagonal"]
+        masks = {sb["id"]: tao_mask(sb, w, h) for sb in belts}
+
+        for p in persons:
+            at = p.get("attributes", {})
+            seat = at.get("seat")
+            pose = L["pose"].get(p["id"], {})
+
+            def co_vai_visible(pose_d):
+                return any(
+                    pose_d.get(pid, {}).get("x", "") != ""
+                    and pose_d.get(pid, {}).get("occluded") == "0"
+                    and pose_d.get(pid, {}).get("outside") == "0"
+                    for pid in (6, 7)
+                )
+
+            def mask_trong_bbox(sb, p_box):
+                if not p_box or len(p_box) < 4 or not sb.get("bbox") or len(sb["bbox"]) < 4:
+                    return False
+                px, py, pw, ph = map(float, p_box[:4])
+                sx, sy, sw, sh = map(float, sb["bbox"][:4])
+                cx, cy = sx + sw / 2, sy + sh / 2
+                return px <= cx <= px + pw and py <= cy <= py + ph
+
+            co_day_cheo = any(
+                sb.get("attributes", {}).get("seat") == seat or mask_trong_bbox(sb, p.get("bbox"))
+                for sb in diagonal
+            )
+            if at.get("belt") == "fastened" and seat and not co_day_cheo and (not pose or co_vai_visible(pose)):
+                flag("oms", img, f"ann={p['id']}", "thieu_mat_na", "cao", "Bài 2",
+                     f"ghế {seat} belt=fastened thiếu dây chéo")
+
+            for point_id in (10, 11):
+                r = pose.get(point_id, {})
+                if not (r.get("x", "") != "" and r.get("occluded") == "0"
+                        and r.get("outside") == "0"):
+                    continue
+                pt = (int(round(float(r["x"]))), int(round(float(r["y"]))))
+                x, y = pt
+                if not (0 <= x < w and 0 <= y < h):
+                    continue
+                for sb in diagonal:
+                    if masks[sb["id"]][y, x]:
+                        flag("oms", img, f"ann={sb['id']};{p['id']}",
+                             "mat_na_phu_tay", "cao", "Bài 2",
+                             f"cổ tay điểm {pt} nằm trong mặt nạ")
+
+        for i, sb1 in enumerate(belts):
+            mask1 = masks[sb1["id"]]
+            area1 = int(mask1.sum())
+            for sb2 in belts[i + 1:]:
+                mask2 = masks[sb2["id"]]
+                area2 = int(mask2.sum())
+                nho_hon = min(area1, area2)
+                if nho_hon:
+                    inter = int(np.logical_and(mask1, mask2).sum())
+                    ti_le = inter / nho_hon
+                    if ti_le > 0.30:
+                        flag("oms", img, f"ann={sb1['id']};{sb2['id']}",
+                             "mat_na_trung", "cao", "Bài 2", f"trùng {ti_le:.0%}")
 
 def todo7_bai4_pose(L):
     """TODO-7 (Bài 4, pose 17 điểm, L = trái ảnh = số lẻ).
@@ -344,12 +450,141 @@ def tuychon_oms_nang_cao(L):
     """(+) seat theo hông (trung điểm pose 12–13 nằm trong vùng ghế nào, so_do_ghe.json);
     belt=fastened mà hai vai không Visible; person nằm trong box child_seat nhưng khác seat;
     child_seat không có trẻ -> ứng viên 'ghế trống hay thiếu nhãn trẻ' (mức thấp, phải mở ảnh)."""
-    pass
+    ten = L["ten_lop"]
+
+    def tam_nam_trong_box(p, box):
+        if not p.get("bbox") or len(p["bbox"]) < 4 or len(box) < 4:
+            return False
+        x, y, bw, bh = map(float, p["bbox"][:4])
+        bx, by, bbw, bbh = map(float, box[:4])
+        cx, cy = x + bw / 2, y + bh / 2
+        return bx <= cx <= bx + bbw and by <= cy <= by + bbh
+
+    for img, anns in L["anh"].items():
+        persons = [a for a in anns if ten[a["category_id"]] == "person"]
+        child_seats = [a for a in anns if ten[a["category_id"]] == "child_seat"]
+
+        ghe_trung = set()
+        ghe_ps = defaultdict(list)
+        for p in persons:
+            s = p.get("attributes", {}).get("seat")
+            if s:
+                ghe_ps[s].append(p)
+        for s, ps in ghe_ps.items():
+            tuoi = [x.get("attributes", {}).get("age") or "chua_gan" for x in ps]
+            if len(ps) > 1 and not (len(ps) == 2 and {"adult", "child"} == set(tuoi)):
+                ghe_trung.add(s)
+
+        for p in persons:
+            at = p.get("attributes", {})
+            pose = L["pose"].get(p["id"], {})
+
+            # So ghế gán với trung điểm hai hông (bỏ qua nếu đã dính cờ trung_ghe ở Bài 1).
+            hongs = [pose.get(pid, {}) for pid in (12, 13)]
+            if at.get("seat") not in ghe_trung and all(
+                    r.get("x", "") != "" and r.get("y", "") != ""
+                    and r.get("outside") == "0" for r in hongs):
+                x12, y12 = float(hongs[0]["x"]), float(hongs[0]["y"])
+                x13, y13 = float(hongs[1]["x"]), float(hongs[1]["y"])
+                mx, my = (x12 + x13) / 2, (y12 + y13) / 2
+                ghe_hong = [s for s, box in L["vung_ghe"].items()
+                            if float(box[0]) <= mx <= float(box[2])
+                            and float(box[1]) <= my <= float(box[3])]
+                if len(ghe_hong) == 1 and ghe_hong[0] != at.get("seat"):
+                    flag("oms", img, f"ann={p['id']}", "seat_theo_hong",
+                         "trung_binh", "OMS+",
+                         f"hông nằm ở ghế {ghe_hong[0]} nhưng nhãn seat={at.get('seat')}")
+
+            if at.get("belt") == "fastened":
+                vai = [pose.get(pid, {}) for pid in (6, 7)]
+                co_vai_visible = any(
+                    r and r.get("x", "") != "" and r.get("y", "") != ""
+                    and r.get("occluded") == "0" and r.get("outside") == "0"
+                    for r in vai)
+                if not co_vai_visible:
+                    flag("oms", img, f"ann={p['id']}", "belt_khong_can_cu",
+                         "trung_binh", "OMS+", "belt=fastened nhưng cả hai vai không Visible")
+
+            # Người nằm trong box ghế trẻ nhưng thuộc ghế khác.
+            for cs in child_seats:
+                if (tam_nam_trong_box(p, cs.get("bbox", []))
+                        and at.get("seat") != cs.get("attributes", {}).get("seat")):
+                    flag("oms", img, f"ann={p['id']};{cs['id']}", "ghe_tre_lech",
+                         "cao", "OMS+", "tâm person nằm trong bbox child_seat nhưng seat khác")
+
+        # Ghế trẻ không có trẻ cùng ghế và cũng không có person nằm trong box.
+        for cs in child_seats:
+            seat_cs = cs.get("attributes", {}).get("seat")
+            co_tre = any(
+                p.get("attributes", {}).get("age") == "child"
+                and (p.get("attributes", {}).get("seat") == seat_cs
+                     or tam_nam_trong_box(p, cs.get("bbox", [])))
+                for p in persons)
+            if not co_tre:
+                flag("oms", img, f"ann={cs['id']}", "ghe_tre_khong_tre",
+                     "thap", "OMS+", "ghế trống hay thiếu nhãn trẻ")
 
 def tuychon_bai3_vi_tri(L):
     """(+) điểm ngoài hộp mặt; skeleton nhảy > 10% bề rộng mặt giữa hai frame;
     thứ tự dọc mắt < mũi < miệng (mức thấp: mặt ngửa với camera táp-lô là hợp lệ)."""
-    pass
+    theo_clip = defaultdict(lambda: defaultdict(list))
+    for clip, frows in L["frames"].items():
+        prev_tam = {}
+        prev_f = None
+        prev_skip_nhay = False
+        for r in frows:
+            f = int(r["frame"])
+            x1, y1, x2, y2 = float(r["face_x1"]), float(r["face_y1"]), float(r["face_x2"]), float(r["face_y2"])
+            w = x2 - x1
+            dd = diem_dung_duoc(L, clip, f)
+            if not dd:
+                prev_tam = {}; prev_f = f; prev_skip_nhay = True
+                continue
+            ngoai_hop = any(x < x1 or x > x2 or y < y1 or y > y2 for x, y in dd.values())
+            if ngoai_hop:
+                theo_clip[clip]["diem_ngoai_hop"].append(f)
+            dao_lr = any(
+                (xs_l := [dd[p][0] for p in SKELETON[trai] if p in dd])
+                and (xs_r := [dd[p][0] for p in SKELETON[phai] if p in dd])
+                and statistics.mean(xs_l) >= statistics.mean(xs_r)
+                for trai, phai in (("mattrai", "matphai"), ("longmaytrai", "longmayphai"))
+            )
+            skip_nhay = ngoai_hop or dao_lr
+
+            tam_hien_tai = {}
+            nhay = False
+            for skel, pids in SKELETON.items():
+                pts_s = [dd[pid] for pid in pids if pid in dd]
+                if pts_s:
+                    cx = statistics.mean(p[0] for p in pts_s)
+                    cy = statistics.mean(p[1] for p in pts_s)
+                    tam_hien_tai[skel] = (cx, cy)
+                    if not skip_nhay and not prev_skip_nhay and prev_f == f - 1 and skel in prev_tam and w > 0:
+                        if math.hypot(cx - prev_tam[skel][0], cy - prev_tam[skel][1]) > 0.10 * w:
+                            nhay = True
+            if nhay:
+                theo_clip[clip]["nhay_diem"].append(f)
+            prev_tam = tam_hien_tai
+            prev_f = f
+            prev_skip_nhay = skip_nhay
+
+            y_mat = [dd[p][1] for p in SKELETON["mattrai"] + SKELETON["matphai"] if p in dd]
+            y_mui = [dd[p][1] for p in SKELETON["songmui"] if p in dd]
+            y_mieng = [dd[p][1] for p in SKELETON["moingoai"] + SKELETON["moitrong"] if p in dd]
+            if y_mat and y_mui and y_mieng:
+                if not (statistics.mean(y_mat) < statistics.mean(y_mui) < statistics.mean(y_mieng)):
+                    theo_clip[clip]["thu_tu_doc"].append(f)
+
+    muc_do = {"diem_ngoai_hop": "tb", "nhay_diem": "tb", "thu_tu_doc": "thap"}
+    mo_ta = {
+        "diem_ngoai_hop": "điểm Bài 3 nằm ngoài hộp mặt",
+        "nhay_diem": "tâm skeleton nhảy > 10% bề rộng mặt giữa 2 frame liên tiếp",
+        "thu_tu_doc": "thứ tự dọc mắt < mũi < miệng không đúng (kiểm tra mặt ngửa)",
+    }
+    for clip, quy_tacs in sorted(theo_clip.items()):
+        for qt, fs in quy_tacs.items():
+            for s, e in gop_frame(fs):
+                flag("dms", clip, f"{s}-{e}", qt, muc_do[qt], "Bài 3", mo_ta[qt])
 
 # =====================================================================
 def main():
